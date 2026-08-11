@@ -39,6 +39,14 @@ export class UsuariosService {
     });
   }
 
+  // Busca un usuario por su token de reseteo
+  async encontrarPorResetToken(token: string) {
+    return db.query.usuarios.findFirst({
+      // where resetToken = ?
+      where: eq(usuarios.resetToken, token),
+    });
+  }
+
   // Inserta un nuevo usuario en la base de datos.
   async crear(data: NuevoUsuario) {
     // Inserta el registro y devuelve el usuario creado.

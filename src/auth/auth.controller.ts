@@ -43,6 +43,9 @@ import { UsuarioActual } from 'src/common/decorators/usuario-actual.decorator';
 
 // Importa el tipo Usuario de la base de datos.
 import type { Usuario } from 'src/db/schema';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { Throttle } from '@nestjs/throttler';
 
 // Agrupa las rutas de este controlador bajo la etiqueta "Auth"
 // en la documentación de Swagger.
@@ -109,6 +112,9 @@ export class AuthController {
 
   // POST /api/auth/login
   //
+  // Limita este endpoint a 5 peticiones cada 60 segundos.
+  // Si se supera el límite, responde con HTTP 429 (Too Many Requests).
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   // Login es público porque el usuario necesita
   // poder autenticarse antes de tener un Access Token.
   @Public()
@@ -234,5 +240,42 @@ export class AuthController {
       rol: usuario.rol,
       verificado: usuario.verificado,
     };
+  }
+
+  // POST /api/auth/forgot-password
+  // Endpoint utilizado para solicitar el correo de recuperación.
+  // Limita este endpoint a 3 peticiones cada 60 segundos.
+  // Si se supera el límite, responde con HTTP 429 (Too Many Requests).
+  @Throttle({ default: { ttl: 60000, limit: 3 } })
+  @Public() // No requiere estar autenticado.
+  @Post('forgot-password') // Define la ruta POST /forgot-password.
+  @HttpCode(HttpStatus.OK) // Devuelve HTTP 200 cuando la solicitud termina correctamente.
+  @ApiOperation({
+    summary: 'Solicita un correo de reseteo de contraseña',
+  }) // Documenta el endpoint en Swagger.
+  async forgotPassword(
+    // Obtiene el contenido del body y lo valida mediante ForgotPasswordDto.
+    @Body() dto: ForgotPasswordDto,
+  ) {
+    // Envía el email de recuperación utilizando el email recibido.
+    // La lógica real está en AuthService.
+    return this.authService.generarEmailReseteoContrasena(dto.email);
+  }
+
+  // POST /api/auth/reset-password
+  // Endpoint utilizado para establecer una nueva contraseña.
+  @Public() // No requiere estar autenticado.
+  @Post('reset-password') // Define la ruta POST /reset-password.
+  @HttpCode(HttpStatus.OK) // Devuelve HTTP 200 cuando la contraseña se cambia correctamente.
+  @ApiOperation({
+    summary: 'Reinicia contraseña usando el token del email',
+  }) // Documenta el endpoint en Swagger.
+  async resetPassword(
+    // Obtiene el body y lo valida mediante ResetPasswordDto.
+    @Body() dto: ResetPasswordDto,
+  ) {
+    // Envía el token y la nueva contraseña al AuthService.
+    // Allí se valida el token y se actualiza la contraseña.
+    return this.authService.resetearContrasena(dto.token, dto.password);
   }
 }

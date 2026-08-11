@@ -271,6 +271,89 @@ export class AuthService {
     };
   }
 
+  async generarEmailReseteoContrasena(email: string) {
+    // Busca en la base de datos un usuario que tenga este email.
+    const usuario = await this.usuariosService.encontrarPorEmail(email);
+
+    // Si no existe un usuario con ese email, devuelve igualmente
+    // un mensaje genérico y no revela si la cuenta existe.
+    if (!usuario) {
+      return {
+        message:
+          'Si una cuenta con ese email existe, un link de reseteo de contraseña ha sido enviado',
+      };
+    }
+
+    // Genera un token aleatorio de 32 bytes y lo convierte
+    // a una cadena hexadecimal para utilizarlo en el enlace de recuperación.
+    const resetToken = crypto.randomBytes(32).toString('hex');
+
+    // Define la fecha de expiración del token.
+    // El token será válido durante 1 hora.
+    const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    // Guarda el token y su fecha de expiración en la base de datos.
+    await this.usuariosService.actualizar(usuario.id, {
+      resetToken,
+      resetTokenExpiresAt,
+    });
+
+    // Envía el email de recuperación sin esperar a que termine.
+    // "void" indica que no necesitamos utilizar la Promise devuelta.
+    void this.emailService.enviarEmailReseteoContrasena(
+      usuario.email,
+      resetToken,
+    );
+
+    // Devuelve un mensaje genérico para no revelar
+    // si existe una cuenta asociada al email proporcionado.
+    return {
+      message:
+        'Si una cuenta con ese email existe, un link de reseteo de contraseña fue enviado',
+    };
+  }
+
+  async resetearContrasena(token: string, newPassword: string) {
+    // Busca al usuario utilizando el token de reseteo recibido.
+    const usuario = await this.usuariosService.encontrarPorResetToken(token);
+
+    // Comprueba que el usuario exista y que tenga un token de reseteo.
+    // Si no se cumple, el token no es válido.
+    if (!usuario || !usuario.resetToken) {
+      throw new BadRequestException('Token de reseteo inválido');
+    }
+
+    // Comprueba si el token tiene una fecha de expiración
+    // y si esa fecha ya pasó.
+    if (
+      usuario.resetTokenExpiresAt &&
+      usuario.resetTokenExpiresAt < new Date()
+    ) {
+      throw new BadRequestException(
+        'Token de reseteo expirado, solicita uno nuevo',
+      );
+    }
+
+    // Hashea la nueva contraseña antes de almacenarla.
+    // El número 12 indica el coste utilizado por bcrypt.
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    // Actualiza la contraseña del usuario.
+    // También elimina el token y su fecha de expiración para
+    // evitar que el mismo token pueda utilizarse nuevamente.
+    await this.usuariosService.actualizar(usuario.id, {
+      passwordHash,
+      resetToken: null,
+      resetTokenExpiresAt: null,
+    });
+
+    // Informa que la contraseña fue cambiada correctamente.
+    return {
+      message:
+        'Contraseña reseteada exitosamente. Ahora puedes logearte nuevamente',
+    };
+  }
+
   // Genera un Access Token y un Refresh Token para el usuario.
   private async generarTokens(usuario: Usuario) {
     // Información que se incluirá dentro de ambos JWT.
