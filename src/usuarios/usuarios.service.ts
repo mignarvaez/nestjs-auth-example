@@ -31,6 +31,14 @@ export class UsuariosService {
     });
   }
 
+  // Busca un usuario por su token de verificacion
+  async encontrarPorVerificationToken(token: string) {
+    return db.query.usuarios.findFirst({
+      // where verificationToken = ?
+      where: eq(usuarios.verificationToken, token),
+    });
+  }
+
   // Inserta un nuevo usuario en la base de datos.
   async crear(data: NuevoUsuario) {
     // Inserta el registro y devuelve el usuario creado.

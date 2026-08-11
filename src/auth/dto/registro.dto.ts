@@ -1,4 +1,4 @@
-// Importa decoradores para validar automáticamente los datos recibidos.
+// Importa decoradores para validar automáticamente los datos recibidos. 59:43
 import { IsEmail, IsString, MinLength, IsNotEmpty } from 'class-validator';
 
 // Importa decoradores para documentar el DTO en Swagger.
